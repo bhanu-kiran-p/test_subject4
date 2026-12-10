@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smash the Hamster</title>
+  <!-- Tailwind CSS for clean, responsive layout -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-paper: #f5f1e8;
+      --card-paper: #ebe4d5;
+      --ink: #26221e;
+      --ink-muted: #6b6156;
+      --accent: #d95d39;
+      --accent-hover: #c44d2b;
+      --hole-dark: #2b2019;
+      --mound: #8c6d53;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+    }
+
+    /* Subtle hand-crafted paper grain feel */
+    body {
+      background-image: radial-gradient(rgba(38, 34, 30, 0.06) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+
+    /* Minimal ink-outlined card style */
+    .sketch-box {
+      background-color: #fcfaf5;
+      border: 2.5px solid var(--ink);
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+
+    .sketch-pill {
+      background-color: var(--card-paper);
+      border: 2px solid var(--ink);
+    }
+
+    .sketch-btn {
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0px var(--ink);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    }
+    .sketch-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px var(--ink);
+    }
+    .sketch-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--ink);
+    }
+
+    /* Burrow Hole Cell */
+    .burrow-cell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* Clipping mask so the hamster rises cleanly out of the hole */
+    .hole-mask {
+      position: relative;
+      width: 88%;
+      height: 92%;
+      overflow: hidden;
+      border-radius: 0 0 999px 999px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    /* Dark interior pit of the burrow */
+    .hole-pit {
+      position: absolute;
+      bottom: 4%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 86%;
+      height: 32%;
+      background-color: var(--hole-dark);
+      border: 2.5px solid var(--ink);
+      border-radius: 50%;
+      z-index: 1;
+    }
+
+    /* Earth mound rim in front of the hole */
+    .hole-rim {
+      position: absolute;
+      bottom: 1%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 92%;
+      height: 18%;
+      background-color: var(--mound);
+      border: 2.5px solid var(--ink);
+      border-top: none;
+      border-radius: 0 0 999px 999px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    /* Hamster character container that pops up & down */
+    .hamster-actor {
+      position: relative;
+      width: 76%;
+      height: 82%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      transform: translateY(105%);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .burrow-cell.is-up .hamster-actor {
+      transform: translateY(10%);
+    }
+
+    .burrow-cell.is-bonked .hamster-actor {
+      transform: translateY(28%) scaleY(0.74) scaleX(1.18);
+      transition: transform 0.09s ease-out;
+    }
+
+    /* Minimal hand-drawn hamster ears behind test_subject1.png */
+    .hamster-ears {
+      position: absolute;
+      top: 4%;
+      width: 84%;
+      display: flex;
+      justify-content: space-between;
+      z-index: 1;
+    }
+
+    .ear {
+      width: 24%;
+      aspect-ratio: 1 / 1;
+      background-color: #d6a87c;
+      border: 2.5px solid var(--ink);
+      border-radius: 50%;
+      position: relative;
+    }
+    .ear::after {
+      content: '';
+      position: absolute;
+      inset: 24%;
+      background-color: #ebb5a8;
+      border-radius: 50%;
+    }
+
+    /* The user's `test_subject1.png` face */
+    .hamster-face-wrap {
+      position: relative;
+      width: 82%;
+      height: 76%;
+      margin-bottom: 12%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+    }
+
+    .hamster-face-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 0 var(--ink));
+    }
+
+    .hamster-fallback-emoji {
+      width: 84%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background-color: #e3b98d;
+      border: 2.5px solid var(--ink);
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+    }
+
+    /* Tiny minimal paws resting on the burrow edge */
+    .hamster-paws {
+      position: absolute;
+      bottom: 8%;
+      width: 66%;
+      display: flex;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .paw {
+      width: 22%;
+      height: 13px;
+      background-color: #f3d5b5;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+    }
+
+    /* Floating "BONK!" tag */
+    .bonk-tag {
+      position: absolute;
+      top: 4%;
+      left: 50%;
+      transform: translate(-50%, 6px) scale(0.8);
+      background-color: #fde047;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      font-weight: 800;
+      font-size: 0.75rem;
+      padding: 1px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+      transition: opacity 0.12s ease, transform 0.16s ease;
+    }
+
+    .burrow-cell.is-bonked .bonk-tag {
+      opacity: 1;
+      transform: translate(-50%, -6px) scale(1);
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between p-3 sm:p-5">
+  <!-- Minimal Top Header -->
+  <header class="w-full max-w-lg mx-auto flex items-center justify-between gap-2">
+    <div>
+      <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">
+        Smash the Hamster
+      </h1>
+      <p class="text-xs text-[#6b6156] mt-0.5">Tap him before he hides</p>
+    </div>
+
+    <!-- Score, Time & Best Counters -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="sketch-pill rounded-xl px-2.5 py-1 text-center min-w-[58px]">
+        <div class="text-[10px] font-bold uppercase text-[#6b6156] leading-none">Score</div>
+        <div id="hud-score" class="text-base sm:text-lg font-extrabold leading-tight">0</div>
+      </div>
+
+      <div class="sketch-pill rounded-xl px-2.5 py-1 text-center min-w-[58px]">
+        <div class="text-[10px] font-bold uppercase text-[#6b6156] leading-none">Time</div>
+        <div id="hud-time" class="text-base sm:text-lg font-extrabold leading-tight">30s</div>
+      </div>
+
+      <div class="sketch-pill rounded-xl px-2.5 py-1 text-center min-w-[58px]">
+        <div class="text-[10px] font-bold uppercase text-[#6b6156] leading-none">Best</div>
+        <div id="hud-best" class="text-base sm:text-lg font-extrabold leading-tight">0</div>
+      </div>
+
+      <button id="mute-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound"
+        class="sketch-btn rounded-xl w-10 h-10 bg-[#fcfaf5] flex items-center justify-center text-base font-bold">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- Center 3x3 Burrow Board -->
+  <main class="flex-1 w-full max-w-lg mx-auto flex items-center justify-center my-2">
+    <div id="board-grid" class="sketch-box rounded-3xl w-full p-3 sm:p-5 grid grid-cols-3 gap-2.5 sm:gap-4">
+      <!-- 9 burrow holes are generated cleanly by JavaScript -->
+    </div>
+  </main>
+
+  <!-- Minimal Bottom Helper Bar -->
+  <footer class="w-full max-w-lg mx-auto flex items-center justify-between text-xs text-[#6b6156]">
+    <span>Click or tap fast!</span>
+    <button id="restart-inline-btn" type="button"
+      class="hidden underline font-semibold text-[#26221e] hover:text-[#d95d39]">
+      Restart Round
+    </button>
+  </footer>
+
+  <!-- START SCREEN MODAL -->
+  <div id="start-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#26221e]/40 backdrop-blur-[2px]">
+    <div class="sketch-box rounded-3xl max-w-sm w-full p-6 text-center">
+      <!-- Preview of `test_subject1.png` with minimal hamster ears -->
+      <div class="relative w-24 h-24 mx-auto mb-3 flex items-center justify-center">
+        <div class="absolute top-1 w-20 flex justify-between">
+          <span class="w-6 h-6 rounded-full bg-[#d6a87c] border-2 border-[#26221e]"></span>
+          <span class="w-6 h-6 rounded-full bg-[#d6a87c] border-2 border-[#26221e]"></span>
+        </div>
+        <img src="test_subject1.png" alt="Hamster Preview"
+          class="relative z-10 w-20 h-20 object-contain drop-shadow-[0_2px_0_#26221e]"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+        <div style="display:none;"
+          class="relative z-10 w-18 h-18 rounded-full bg-[#e3b98d] border-2 border-[#26221e] items-center justify-center text-3xl">
+          🐹
+        </div>
+      </div>
+
+      <h2 class="text-2xl font-extrabold tracking-tight mb-1">Smash the Hamster</h2>
+      <p class="text-sm text-[#6b6156] mb-5">
+        You have <strong>30 seconds</strong>. Bonk him every time he pops out of a hole!
+      </p>
+
+      <button id="start-btn" type="button"
+        class="sketch-btn w-full py-3.5 rounded-2xl bg-[#d95d39] hover:bg-[#c44d2b] text-white font-extrabold text-lg tracking-wide">
+        Start Game
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#26221e]/45 backdrop-blur-[2px]">
+    <div class="sketch-box rounded-3xl max-w-sm w-full p-6 text-center">
+      <div class="text-3xl mb-1">🔨</div>
+      <h2 class="text-2xl font-extrabold tracking-tight mb-1">Time's Up!</h2>
+      <p id="go-summary" class="text-sm text-[#6b6156] mb-5">Nice reflexes!</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="sketch-pill rounded-2xl p-3">
+          <div class="text-[11px] font-bold uppercase text-[#6b6156]">Score</div>
+          <div id="go-score" class="text-3xl font-extrabold">0</div>
+        </div>
+        <div class="sketch-pill rounded-2xl p-3">
+          <div class="text-[11px] font-bold uppercase text-[#6b6156]">Best</div>
+          <div id="go-best" class="text-3xl font-extrabold text-[#d95d39]">0</div>
+        </div>
+      </div>
+
+      <button id="play-again-btn" type="button"
+        class="sketch-btn w-full py-3.5 rounded-2xl bg-[#d95d39] hover:bg-[#c44d2b] text-white font-extrabold text-lg tracking-wide">
+        Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * SMASH THE HAMSTER — Minimal Handcrafted Arcade Game
+     * - Uses `test_subject1.png` directly from the project folder as the hamster's face
+     * - Instant pointerdown hit detection for both mouse clicks and mobile taps
+     * - Simple synthesized wooden "bonk" sound via Web Audio API (no external audio files)
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DOM REFERENCES & GAME STATE
+      // =========================================================================
+      const boardGrid = document.getElementById('board-grid');
+      const hudScore = document.getElementById('hud-score');
+      const hudTime = document.getElementById('hud-time');
+      const hudBest = document.getElementById('hud-best');
+      const muteBtn = document.getElementById('mute-btn');
+      const restartInlineBtn = document.getElementById('restart-inline-btn');
+
+      const startModal = document.getElementById('start-modal');
+      const startBtn = document.getElementById('start-btn');
+
+      const gameoverModal = document.getElementById('gameover-modal');
+      const goScore = document.getElementById('go-score');
+      const goBest = document.getElementById('go-best');
+      const goSummary = document.getElementById('go-summary');
+      const playAgainBtn = document.getElementById('play-again-btn');
+
+      const TOTAL_HOLES = 9;
+      const ROUND_SECONDS = 30;
+
+      let score = 0;
+      let bestScore = parseInt(localStorage.getItem('smashHamsterBest') || '0', 10) || 0;
+      let timeLeft = ROUND_SECONDS;
+      let isPlaying = false;
+      let lastHoleIndex = -1;
+
+      let clockInterval = null;
+      let spawnTimeout = null;
+      const holes = [];
+
+      hudBest.textContent = bestScore;
+
+      // =========================================================================
+      // 2. SIMPLE WEB AUDIO "BONK" SOUND ENGINE
+      // =========================================================================
+      const Sound = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        playBonk() {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.11);
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.13);
+          } catch (e) {}
+        },
+        playEnd() {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(330, now + 0.12);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+          } catch (e) {}
+        }
+      };
+
+      // =========================================================================
+      // 3. BUILD THE 9 MINIMAL BURROW HOLES
+      // =========================================================================
+      function buildBoard() {
+        boardGrid.innerHTML = '';
+        holes.length = 0;
+
+        for (let i = 0; i < TOTAL_HOLES; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'burrow-cell';
+          cell.setAttribute('role', 'button');
+          cell.setAttribute('aria-label', `Burrow Hole ${i + 1}`);
+
+          cell.innerHTML = `
+            <span class="bonk-tag">BONK! +1</span>
+            <div class="hole-pit"></div>
+            <div class="hole-mask">
+              <div class="hamster-actor">
+                <div class="hamster-ears">
+                  <span class="ear"></span>
+                  <span class="ear"></span>
+                </div>
+                <div class="hamster-face-wrap">
+                  <img
+                    src="test_subject1.png"
+                    alt="Hamster Face"
+                    class="hamster-face-img"
+                    draggable="false"
+                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                  />
+                  <div class="hamster-fallback-emoji" style="display:none;">🐹</div>
+                </div>
+                <div class="hamster-paws">
+                  <span class="paw"></span>
+                  <span class="paw"></span>
+                </div>
+              </div>
+            </div>
+            <div class="hole-rim"></div>
+          `;
+
+          const holeState = {
+            index: i,
+            el: cell,
+            isUp: false,
+            isBonked: false,
+            hideTimer: null
+          };
+
+          // Instant hit registration on both mouse click and mobile touch
+          cell.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleWhack(holeState);
+          });
+
+          boardGrid.appendChild(cell);
+          holes.push(holeState);
+        }
+      }
+
+      // =========================================================================
+      // 4. GAMEPLAY LOGIC (POP-UP SCHEDULER & SMASH DETECTION)
+      // =========================================================================
+      function handleWhack(hole) {
+        if (!isPlaying || !hole.isUp || hole.isBonked) return;
+
+        hole.isBonked = true;
+        hole.el.classList.add('is-bonked');
+        Sound.playBonk();
+
+        score += 1;
+        hudScore.textContent = score;
+
+        if (score > bestScore) {
+          bestScore = score;
+          hudBest.textContent = bestScore;
+          localStorage.setItem('smashHamsterBest', String(bestScore));
+        }
+
+        clearTimeout(hole.hideTimer);
+        hole.hideTimer = setTimeout(() => {
+          hideHamster(hole);
+        }, 230);
+      }
+
+      function hideHamster(hole) {
+        hole.isUp = false;
+        hole.isBonked = false;
+        hole.el.classList.remove('is-up', 'is-bonked');
+      }
+
+      function pickRandomAvailableHole() {
+        const available = holes.filter((h) => !h.isUp && h.index !== lastHoleIndex);
+        if (available.length === 0) return null;
+        const chosen = available[Math.floor(Math.random() * available.length)];
+        lastHoleIndex = chosen.index;
+        return chosen;
+      }
+
+      function popUpHamster() {
+        if (!isPlaying) return;
+
+        const hole = pickRandomAvailableHole();
+        if (hole) {
+          hole.isUp = true;
+          hole.isBonked = false;
+          hole.el.classList.remove('is-bonked');
+          hole.el.classList.add('is-up');
+
+          // Speed ramps up gently as your score increases
+          const speedFactor = Math.min(320, score * 12);
+          const stayDuration = Math.max(460, 920 - speedFactor + Math.random() * 220);
+
+          clearTimeout(hole.hideTimer);
+          hole.hideTimer = setTimeout(() => {
+            hideHamster(hole);
+          }, stayDuration);
+        }
+
+        // Schedule next pop-up
+        const gapFactor = Math.min(260, score * 10);
+        const nextDelay = Math.max(320, 740 - gapFactor + Math.random() * 240);
+        spawnTimeout = setTimeout(popUpHamster, nextDelay);
+      }
+
+      function startRound() {
+        Sound.init();
+        clearInterval(clockInterval);
+        clearTimeout(spawnTimeout);
+        holes.forEach((h) => {
+          clearTimeout(h.hideTimer);
+          hideHamster(h);
+        });
+
+        score = 0;
+        timeLeft = ROUND_SECONDS;
+        lastHoleIndex = -1;
+        isPlaying = true;
+
+        hudScore.textContent = '0';
+        hudTime.textContent = `${ROUND_SECONDS}s`;
+        startModal.classList.add('hidden');
+        gameoverModal.classList.add('hidden');
+        restartInlineBtn.classList.remove('hidden');
+
+        // Start countdown clock
+        clockInterval = setInterval(() => {
+          timeLeft -= 1;
+          hudTime.textContent = `${Math.max(0, timeLeft)}s`;
+
+          if (timeLeft <= 0) {
+            endRound();
+          }
+        }, 1000);
+
+        // Pop up first hamster immediately
+        popUpHamster();
+      }
+
+      function endRound() {
+        isPlaying = false;
+        clearInterval(clockInterval);
+        clearTimeout(spawnTimeout);
+        holes.forEach((h) => {
+          clearTimeout(h.hideTimer);
+          hideHamster(h);
+        });
+
+        Sound.playEnd();
+        restartInlineBtn.classList.add('hidden');
+
+        goScore.textContent = score;
+        goBest.textContent = bestScore;
+        goSummary.textContent =
+          score >= 25
+            ? 'Unbelievable hamster-smashing speed!'
+            : score >= 12
+            ? 'Solid reflexes! Try beating your record.'
+            : 'He was quick this round—give it another shot!';
+
+        gameoverModal.classList.remove('hidden');
+      }
+
+      // =========================================================================
+      // 5. EVENT LISTENERS
+      // =========================================================================
+      startBtn.addEventListener('click', startRound);
+      playAgainBtn.addEventListener('click', startRound);
+      restartInlineBtn.addEventListener('click', startRound);
+
+      muteBtn.addEventListener('click', () => {
+        Sound.muted = !Sound.muted;
+        muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
+      });
+
+      // Initialize the 3x3 board on load
+      buildBoard();
+    })();
+  </script>
+</body>
+</html>
